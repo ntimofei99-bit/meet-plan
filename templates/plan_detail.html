@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar, report_box %}
+{% block content %}
+
+<h2 class="page-title">{{ category_icon(plan.activity) }} {{ plan.activity }}</h2>
+<p class="page-sub">План от <a href="{{ url_for('user_profile', user_id=plan.author.id) }}">{{ plan.author.username }}</a></p>
+
+<div class="plan-card">
+    <div class="plan-author-row">
+        <a href="{{ url_for('user_profile', user_id=plan.author.id) }}" class="author-chip">
+            {{ render_avatar(plan.author, 'lg') }}
+            <div>
+                <b>{{ plan.author.username }}</b>
+                <small>
+                    {{ age_label(plan.author.birth_date) }}
+                    {% if plan.author.city %} • {{ plan.author.city }}{% endif %}
+                    • 🤝 Встреч: {{ author_met_total }}
+                </small>
+            </div>
+        </a>
+    </div>
+    <div class="meta-pills">
+        <span class="meta-pill">📍 <b>{{ plan.location }}</b></span>
+        {% if plan.city %}<span class="meta-pill">🏙️ {{ plan.city }}</span>{% endif %}
+        <span class="meta-pill">📅 {{ plan.date.strftime('%d.%m.%Y') }}</span>
+        <span class="meta-pill">🕒 {{ plan.time.strftime('%H:%M') }}</span>
+        <span class="meta-pill">👥 {{ confirmed_count(plan.id) }}/{{ plan.max_people or 1 }} чел.</span>
+        {% if plan.status != 'active' %}
+            <span class="status {{ status_class(plan.status) }}">{{ plan_status_label(plan.status) }}</span>
+        {% endif %}
+    </div>
+    {% if plan.description %}
+        <p class="plan-desc">{{ plan.description }}</p>
+    {% endif %}
+</div>
+
+{% if plan.author_id == current_user.id %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a href="{{ url_for('responses', plan_id=plan.id) }}" class="btn">Отклики на мой план →</a>
+        {% if plan.status in ('active', 'filled') %}
+            <a href="{{ url_for('edit_plan', plan_id=plan.id) }}" class="btn btn-secondary">Редактировать</a>
+            <form method="post" action="{{ url_for('cancel_plan', plan_id=plan.id) }}"
+                  onsubmit="return confirm('Отменить этот план?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger">Отменить план</button>
+            </form>
+        {% endif %}
+    </div>
+{% else %}
+    {% if my_response %}
+        <div class="panel">
+            <h3>Ваш отклик</h3>
+            <p style="color:var(--muted);font-size:14px;margin:10px 0">
+                {% if my_response.response_type == 'accept' %}
+                    Согласны на {{ plan.time.strftime('%H:%M') }}
+                {% else %}
+                    Предложили:
+                    {{ my_response.alt_time_1.strftime('%H:%M') if my_response.alt_time_1 else '—' }}
+                    {% if my_response.alt_time_2 %} / {{ my_response.alt_time_2.strftime('%H:%M') }}{% endif %}
+                    {% if my_response.chosen_alt %}
+                        <br>Автор выбрал вариант {{ my_response.chosen_alt }}
+                    {% endif %}
+                {% endif %}
+            </p>
+            <p>
+                Статус:
+                <span class="status {{ status_class(my_response.status) }}">
+                    {{ status_label(my_response.status) }}
+                </span>
+            </p>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+                {% if plan.status == 'active' and not is_blocked_pair and my_response.status == 'pending' and my_response.response_type == 'alternative' and my_response.chosen_alt %}
+                    <form method="post" action="{{ url_for('confirm_alternative', resp_id=my_response.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn">Подтвердить выбранное время</button>
+                    </form>
+                {% endif %}
+
+                {% if plan.status in ('active', 'filled') and not is_blocked_pair and my_response.status in ('accepted', 'confirmed') %}
+                    <a href="{{ url_for('chat', resp_id=my_response.id) }}" class="btn">Открыть чат →</a>
+                {% endif %}
+            </div>
+        </div>
+    {% elif plan.status != 'active' %}
+        <div class="panel">
+            <h3>{{ plan_status_label(plan.status) }}</h3>
+            <p class="panel-sub" style="margin-bottom:0">Откликнуться на этот план сейчас нельзя.</p>
+        </div>
+    {% elif is_blocked_pair %}
+        <div class="panel">
+            <h3>Отклик недоступен</h3>
+            <p class="panel-sub" style="margin-bottom:0">Взаимодействие с этим пользователем ограничено.</p>
+        </div>
+    {% else %}
+        <form method="post" action="{{ url_for('respond', plan_id=plan.id) }}" class="panel">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3>Откликнуться</h3>
+            <p class="panel-sub">Согласитесь на время или предложите до двух альтернатив</p>
+
+            <div class="form-group">
+                <label>
+                    <input type="radio" name="response_type" value="accept" required>
+                    Согласен на {{ plan.time.strftime('%H:%M') }}
+                </label>
+            </div>
+            <div class="form-group">
+                <label>
+                    <input type="radio" name="response_type" value="alternative" id="altRadio">
+                    Предложить другое время
+                </label>
+            </div>
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label>Вариант 1</label>
+                    <input type="time" name="alt_time_1" id="altTime1">
+                </div>
+                <div class="form-group">
+                    <label>Вариант 2</label>
+                    <input type="time" name="alt_time_2" id="altTime2">
+                </div>
+            </div>
+            <button type="submit" class="btn">Отправить отклик</button>
+        </form>
+        <script>
+            const altRadio = document.getElementById('altRadio');
+            ['altTime1', 'altTime2'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el && altRadio) {
+                    el.addEventListener('focus', () => { altRadio.checked = true; });
+                    el.addEventListener('input', () => { altRadio.checked = true; });
+                }
+            });
+        </script>
+    {% endif %}
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-top:18px">
+        {% if blocked_by_me %}
+            <form method="post" action="{{ url_for('unblock_user', user_id=plan.author_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary btn-sm">Разблокировать {{ plan.author.username }}</button>
+            </form>
+        {% else %}
+            <form method="post" action="{{ url_for('block_user', user_id=plan.author_id) }}"
+                  onsubmit="return confirm('Заблокировать пользователя?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Заблокировать {{ plan.author.username }}</button>
+            </form>
+        {% endif %}
+
+        {{ report_box('plan', plan.id, csrf_token(), 'Пожаловаться на план') }}
+    </div>
+{% endif %}
+
+{% endblock %}

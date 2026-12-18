@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Ошибка сервера (500) — Давай встретимся{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block content %}
+<div class="empty-box" style="max-width:520px;margin:40px auto">
+    <div class="empty-art">⚙️</div>
+    <h3>Что-то пошло не так (500)</h3>
+    <p>Произошла внутренняя ошибка сервера. Попробуйте обновить страницу чуть позже.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-sm">На главную</a>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2 class="page-title">Мои планы</h2>
+<p class="page-sub">Планы, которые вы опубликовали</p>
+
+{% macro render_plan_card(plan) %}
+<div class="plan-card">
+    <h3>{{ category_icon(plan.activity) }} {{ plan.activity }}</h3>
+    <div class="meta-pills">
+        <span class="meta-pill">📍 {{ plan.location }}</span>
+        {% if plan.city %}<span class="meta-pill">🏙️ {{ plan.city }}</span>{% endif %}
+        <span class="meta-pill">📅 {{ plan.date.strftime('%d.%m.%Y') }}</span>
+        <span class="meta-pill">🕒 {{ plan.time.strftime('%H:%M') }}</span>
+        <span class="meta-pill">👥 {{ confirmed_count(plan.id) }}/{{ plan.max_people or 1 }} чел.</span>
+    </div>
+    <p style="font-size:13.5px;margin-bottom:12px">
+        Статус:
+        <span class="status {{ status_class(plan.status) }}">
+            {{ plan_status_label(plan.status) }}
+        </span>
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a href="{{ url_for('responses', plan_id=plan.id) }}" class="btn btn-sm">Отклики →</a>
+        {% if plan.status in ('active', 'filled') %}
+            <a href="{{ url_for('edit_plan', plan_id=plan.id) }}" class="btn btn-secondary btn-sm">Редактировать</a>
+            <form method="post" action="{{ url_for('cancel_plan', plan_id=plan.id) }}"
+                  onsubmit="return confirm('Отменить план и все встречи по нему?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Отменить план</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+{% if not upcoming_plans and not archived_plans %}
+<div class="empty-box">
+    <div class="empty-art">🗂️</div>
+    <h3>У вас ещё нет планов</h3>
+    <p>Создайте первый план и найдите компанию.</p>
+    <a href="{{ url_for('create_plan') }}" class="btn btn-secondary btn-sm">+ Создать план</a>
+</div>
+{% else %}
+    <h3 class="section-heading">Предстоящие ({{ upcoming_plans|length }})</h3>
+    {% for plan in upcoming_plans %}
+        {{ render_plan_card(plan) }}
+    {% else %}
+        <div class="panel" style="margin-bottom:20px">
+            <p style="color:var(--muted);font-size:14px">Активных предстоящих планов нет. <a href="{{ url_for('create_plan') }}">Создать план →</a></p>
+        </div>
+    {% endfor %}
+
+    {% if archived_plans %}
+        <h3 class="section-heading" style="margin-top:24px">Архив и отменённые ({{ archived_plans|length }})</h3>
+        {% for plan in archived_plans %}
+            {{ render_plan_card(plan) }}
+        {% endfor %}
+    {% endif %}
+{% endif %}
+
+{% endblock %}

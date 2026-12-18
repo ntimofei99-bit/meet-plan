@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar %}
+{% block title %}Мои чаты — Давай встретимся{% endblock %}
+{% block content %}
+
+<h2 class="page-title">Мои чаты</h2>
+<p class="page-sub">Все диалоги по подтверждённым встречам</p>
+
+{% for item in chat_items %}
+{% set r = item.resp %}
+<div class="plan-card chat-hub-card {{ 'unread' if item.unread > 0 else '' }}">
+    <div class="chat-hub-row">
+        <a href="{{ url_for('user_profile', user_id=item.partner.id) }}" class="chat-hub-avatar">
+            {{ render_avatar(item.partner, 'lg') }}
+        </a>
+        <div class="chat-hub-body">
+            <div class="chat-hub-head">
+                <div>
+                    <b>{{ item.partner.username }}</b>
+                    <span class="chat-hub-plan">• {{ category_icon(r.plan.activity) }} {{ r.plan.activity }} ({{ r.plan.date.strftime('%d.%m') }})</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                    {% if item.unread > 0 %}
+                        <span class="nav-badge">{{ item.unread }} нов.</span>
+                    {% endif %}
+                    <span class="status {{ status_class(r.status if item.is_open else 'cancelled') }}">
+                        {{ 'Открыт' if item.is_open else status_label(r.status) }}
+                    </span>
+                </div>
+            </div>
+            <p class="chat-hub-preview">
+                {% if item.last_msg %}
+                    <b>{{ 'Вы' if item.last_msg.sender_id == current_user.id else item.last_msg.sender.username }}:</b>
+                    {{ item.last_msg.content[:120] }}{{ '...' if item.last_msg.content|length > 120 else '' }}
+                {% else %}
+                    <i>Сообщений пока нет — напишите первым!</i>
+                {% endif %}
+            </p>
+        </div>
+        {% if item.is_open %}
+            <a href="{{ url_for('chat', resp_id=r.id) }}" class="btn btn-sm">Открыть →</a>
+        {% else %}
+            <a href="{{ url_for('plan_detail', plan_id=r.plan.id) }}" class="btn btn-secondary btn-sm">План</a>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="empty-box">
+    <div class="empty-art">💬</div>
+    <h3>Чатов пока нет</h3>
+    <p>Чат появляется автоматически после подтверждения встречи.</p>
+    <a href="{{ url_for('feed') }}" class="btn btn-secondary btn-sm">Перейти в ленту</a>
+</div>
+{% endfor %}
+
+{% endblock %}

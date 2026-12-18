@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2 class="page-title">Мои отклики</h2>
+<p class="page-sub">Ваши предложения по чужим планам</p>
+
+{% macro render_resp_card(resp) %}
+<div class="plan-card">
+    <h3>{{ category_icon(resp.plan.activity) }} {{ resp.plan.activity }}</h3>
+    <div class="meta-pills">
+        <span class="meta-pill">📍 {{ resp.plan.location }}</span>
+        {% if resp.plan.city %}<span class="meta-pill">🏙️ {{ resp.plan.city }}</span>{% endif %}
+        <span class="meta-pill">📅 {{ resp.plan.date.strftime('%d.%m.%Y') }}</span>
+    </div>
+    <p style="font-size:14px;margin-bottom:8px">
+        <b>Тип:</b>
+        {% if resp.response_type == 'accept' %}
+            Согласие на {{ resp.plan.time.strftime('%H:%M') }}
+        {% else %}
+            Варианты:
+            {{ resp.alt_time_1.strftime('%H:%M') if resp.alt_time_1 else '—' }}
+            {% if resp.alt_time_2 %} / {{ resp.alt_time_2.strftime('%H:%M') }}{% endif %}
+        {% endif %}
+    </p>
+    <p style="font-size:14px;margin-bottom:12px">
+        <b>Статус:</b>
+        <span class="status {{ status_class(resp.status) }}">{{ status_label(resp.status) }}</span>
+    </p>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        {% if resp.plan.status == 'active' and resp.status == 'pending' and resp.response_type == 'alternative' and resp.chosen_alt %}
+            <form method="post" action="{{ url_for('confirm_alternative', resp_id=resp.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm">
+                    Подтвердить
+                    ({{ resp.alt_time_1.strftime('%H:%M') if resp.chosen_alt == 1 else resp.alt_time_2.strftime('%H:%M') }})
+                </button>
+            </form>
+        {% endif %}
+
+        {% if resp.plan.status in ('active', 'filled') and resp.status in ('accepted', 'confirmed') %}
+            <a href="{{ url_for('chat', resp_id=resp.id) }}" class="btn btn-sm">Открыть чат →</a>
+            <form method="post" action="{{ url_for('cancel_meeting', resp_id=resp.id) }}"
+                  onsubmit="return confirm('Отменить встречу?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Отменить встречу</button>
+            </form>
+        {% endif %}
+
+        {% if resp.status in ('accepted', 'confirmed') and resp.plan.date <= today_date %}
+            {% if resp.respondent_met %}
+                <span class="status ok">Вы подтвердили встречу</span>
+            {% else %}
+                <form method="post" action="{{ url_for('mark_met', resp_id=resp.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">Встреча состоялась ✓</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+{% if not active_resps and not archived_resps %}
+<div class="empty-box">
+    <div class="empty-art">📨</div>
+    <h3>Вы ещё не откликались</h3>
+    <p>Перейдите в ленту и найдите интересный план.</p>
+    <a href="{{ url_for('feed') }}" class="btn btn-secondary btn-sm">В ленту</a>
+</div>
+{% else %}
+    <h3 class="section-heading">Актуальные ({{ active_resps|length }})</h3>
+    {% for resp in active_resps %}
+        {{ render_resp_card(resp) }}
+    {% else %}
+        <div class="panel" style="margin-bottom:20px">
+            <p style="color:var(--muted);font-size:14px">Актуальных откликов нет. <a href="{{ url_for('feed') }}">В ленту →</a></p>
+        </div>
+    {% endfor %}
+
+    {% if archived_resps %}
+        <h3 class="section-heading" style="margin-top:24px">История ({{ archived_resps|length }})</h3>
+        {% for resp in archived_resps %}
+            {{ render_resp_card(resp) }}
+        {% endfor %}
+    {% endif %}
+{% endif %}
+
+{% endblock %}

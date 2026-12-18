@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar %}
+{% block content %}
+
+<h2 class="page-title">Отклики на «{{ plan.activity }}»</h2>
+<p class="page-sub">
+    📅 {{ plan.date.strftime('%d.%m.%Y') }} • 🕒 {{ plan.time.strftime('%H:%M') }} • 📍 {{ plan.location }}
+    • 👥 {{ confirmed_count(plan.id) }}/{{ plan.max_people or 1 }} чел.
+    {% if plan.status != 'active' %}
+        • <span class="status {{ status_class(plan.status) }}">{{ plan_status_label(plan.status) }}</span>
+    {% endif %}
+</p>
+
+{% if plan.status in ('active', 'filled') %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+        <a href="{{ url_for('edit_plan', plan_id=plan.id) }}" class="btn btn-secondary btn-sm">Редактировать план</a>
+        <form method="post" action="{{ url_for('cancel_plan', plan_id=plan.id) }}"
+              onsubmit="return confirm('Отменить план?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger btn-sm">Отменить план</button>
+        </form>
+    </div>
+{% endif %}
+
+{% for resp in responses %}
+<div class="side-card {{ 'current' if resp.status in ('accepted', 'confirmed') }}">
+    <div class="side-user">
+        {{ render_avatar(resp.respondent) }}
+        <div>
+            <b><a href="{{ url_for('user_profile', user_id=resp.respondent.id) }}">{{ resp.respondent.username }}</a></b>
+            <small>{{ age_label(resp.respondent.birth_date) }} • {{ resp.created_at.strftime('%d.%m.%Y %H:%M') }}</small>
+        </div>
+    </div>
+
+    <div class="side-row">
+        <b>Тип:</b>
+        {% if resp.response_type == 'accept' %}
+            Согласен на {{ plan.time.strftime('%H:%M') }}
+        {% else %}
+            Предлагает:
+            {{ resp.alt_time_1.strftime('%H:%M') if resp.alt_time_1 else '—' }}
+            {% if resp.alt_time_2 %} / {{ resp.alt_time_2.strftime('%H:%M') }}{% endif %}
+        {% endif %}
+    </div>
+
+    <div class="side-row">
+        <b>Статус:</b>
+        <span class="status {{ status_class(resp.status) }}">{{ status_label(resp.status) }}</span>
+    </div>
+
+    {% if plan.status == 'active' and resp.status == 'pending' %}
+        <div class="side-actions">
+            {% if resp.response_type == 'accept' %}
+                <form method="post" action="{{ url_for('author_action', resp_id=resp.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="accept">
+                    <button type="submit" class="btn btn-sm">Принять</button>
+                </form>
+            {% else %}
+                <form method="post" action="{{ url_for('author_action', resp_id=resp.id) }}"
+                      style="display:flex;gap:8px;flex-wrap:wrap">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="accept">
+                    {% if resp.alt_time_1 %}
+                        <button type="submit" name="chosen_alt" value="1" class="btn btn-sm">
+                            Выбрать {{ resp.alt_time_1.strftime('%H:%M') }}
+                        </button>
+                    {% endif %}
+                    {% if resp.alt_time_2 %}
+                        <button type="submit" name="chosen_alt" value="2" class="btn btn-sm">
+                            Выбрать {{ resp.alt_time_2.strftime('%H:%M') }}
+                        </button>
+                    {% endif %}
+                </form>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('author_action', resp_id=resp.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="reject">
+                <button type="submit" class="btn btn-danger btn-sm">Отклонить</button>
+            </form>
+        </div>
+    {% endif %}
+
+    {% if plan.status in ('active', 'filled') and resp.status in ('accepted', 'confirmed') %}
+        <div class="side-actions">
+            <a href="{{ url_for('chat', resp_id=resp.id) }}" class="btn btn-sm">Открыть чат →</a>
+            <form method="post" action="{{ url_for('cancel_meeting', resp_id=resp.id) }}"
+                  onsubmit="return confirm('Отменить встречу?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Отменить</button>
+            </form>
+            {% if plan.date <= today_date %}
+                {% if resp.author_met %}
+                    <span class="status ok">Вы подтвердили встречу</span>
+                {% else %}
+                    <form method="post" action="{{ url_for('mark_met', resp_id=resp.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Встреча состоялась ✓</button>
+                    </form>
+                {% endif %}
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="empty-box">
+    <div class="empty-art">📭</div>
+    <h3>Откликов пока нет</h3>
+    <p>Когда кто-то откликнется на план, вы увидите это здесь.</p>
+</div>
+{% endfor %}
+
+{% endblock %}

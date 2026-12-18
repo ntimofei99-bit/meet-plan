@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar %}
+{% block title %}Создать план — Давай встретимся{% endblock %}
+{% block content %}
+
+<h2 class="page-title">Создать план</h2>
+<p class="page-sub">Создайте новое мероприятие и найдите компанию</p>
+
+<div class="create-grid">
+    <form method="post" class="panel" id="planForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label>Занятие</label>
+            <div class="input-with-icon">
+                <span class="lead-ico">☕</span>
+                <input type="text" name="activity" id="activity" maxlength="200"
+                       placeholder="Кофе в центре" required>
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label>Город</label>
+                <div class="input-with-icon">
+                    <span class="lead-ico">🏙️</span>
+                    <input type="text" name="city" id="city" maxlength="100"
+                           value="{{ current_user.city or '' }}" placeholder="Москва">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Сколько человек ищете</label>
+                <input type="number" name="max_people" id="max_people" min="1" max="20" value="1" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Район или публичное место</label>
+            <div class="input-with-icon">
+                <span class="lead-ico">📍</span>
+                <input type="text" name="location" id="location" maxlength="200"
+                       placeholder="Кафе на Тверской" required>
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label>Дата</label>
+                <input type="date" name="date" id="date" required>
+            </div>
+            <div class="form-group">
+                <label>Время</label>
+                <input type="time" name="time" id="time" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Описание</label>
+            <textarea name="description" id="description" maxlength="2000"
+                      placeholder="Расскажите, чем займётесь"></textarea>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn">Опубликовать ✦</button>
+            <a href="{{ url_for('feed') }}" class="btn-ghost">Отмена</a>
+        </div>
+    </form>
+
+    <aside class="panel">
+        <h3>Предпросмотр</h3>
+        <p class="panel-sub">Как это увидят другие</p>
+
+        <div class="preview-card">
+            <span class="preview-badge">Предпросмотр плана</span>
+            <h4 id="pvActivity">Кофе в центре</h4>
+
+            <div class="preview-tags">
+                <span class="preview-tag" id="pvLocation">📍 Кафе на Тверской</span>
+                <span class="preview-tag" id="pvCity" style="{{ '' if current_user.city else 'display:none' }}">🏙️ {{ current_user.city or '' }}</span>
+                <span class="preview-tag">📅 <span id="pvDate">дд.мм.гггг</span></span>
+                <span class="preview-tag">🕒 <span id="pvTime">--:--</span></span>
+                <span class="preview-tag" id="pvPeople">👥 0/1 чел.</span>
+            </div>
+
+            <p class="preview-desc" id="pvDesc">Расскажите, чем займётесь</p>
+            <p class="preview-note">Будет видно всем в ленте...</p>
+
+            <div class="preview-author">
+                {{ render_avatar(current_user) }}
+                <div>
+                    <b>{{ current_user.username }}</b>
+                    <span>{{ age_label(current_user.birth_date) }}</span>
+                </div>
+            </div>
+
+            <div class="preview-actions">
+                <span class="preview-status">Создаётся</span>
+                <span class="btn btn-secondary btn-sm">Отреагировать / Откликнуться</span>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<script>
+    const act = document.getElementById('activity');
+    const loc = document.getElementById('location');
+    const cty = document.getElementById('city');
+    const ppl = document.getElementById('max_people');
+    const dt  = document.getElementById('date');
+    const tm  = document.getElementById('time');
+    const dsc = document.getElementById('description');
+
+    const pvActivity = document.getElementById('pvActivity');
+    const pvLocation = document.getElementById('pvLocation');
+    const pvCity     = document.getElementById('pvCity');
+    const pvPeople   = document.getElementById('pvPeople');
+    const pvDate     = document.getElementById('pvDate');
+    const pvTime     = document.getElementById('pvTime');
+    const pvDesc     = document.getElementById('pvDesc');
+
+    function updatePreview() {
+        pvActivity.textContent = act.value.trim() || 'Кофе в центре';
+        pvLocation.textContent = '📍 ' + (loc.value.trim() || 'Кафе на Тверской');
+
+        const cityVal = cty.value.trim();
+        if (cityVal) {
+            pvCity.style.display = '';
+            pvCity.textContent = '🏙️ ' + cityVal;
+        } else {
+            pvCity.style.display = 'none';
+        }
+
+        const maxP = Math.max(1, Math.min(20, Number(ppl.value) || 1));
+        pvPeople.textContent = `👥 0/${maxP} чел.`;
+
+        if (dt.value) {
+            const [y, m, d] = dt.value.split('-');
+            pvDate.textContent = `${d}.${m}.${y}`;
+        } else {
+            pvDate.textContent = 'дд.мм.гггг';
+        }
+
+        pvTime.textContent = tm.value || '--:--';
+        pvDesc.textContent = dsc.value.trim() || 'Расскажите, чем займётесь';
+    }
+
+    [act, loc, cty, ppl, dt, tm, dsc].forEach(el => el.addEventListener('input', updatePreview));
+    updatePreview();
+</script>
+
+{% endblock %}

@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar, report_box %}
+{% block content %}
+
+<div id="chat-root" data-resp-id="{{ resp.id }}" data-user-id="{{ current_user.id }}">
+    <div class="chat-page-head">
+        <h2>Чат: {{ resp.plan.activity }}</h2>
+        <div class="chat-meta-line">
+            <span>📅 {{ resp.plan.date.strftime('%d.%m.%Y') }}</span>
+            <span>🕒
+                {% if resp.response_type == 'accept' %}
+                    {{ resp.plan.time.strftime('%H:%M') }}
+                {% else %}
+                    {% if resp.chosen_alt == 1 %}
+                        {{ resp.alt_time_1.strftime('%H:%M') }}
+                    {% else %}
+                        {{ resp.alt_time_2.strftime('%H:%M') }}
+                    {% endif %}
+                {% endif %}
+            </span>
+            <span>📍 {{ resp.plan.location }}</span>
+        </div>
+    </div>
+
+    <div class="chat-layout">
+
+        <aside class="side-panel">
+            {% if current_user.id == resp.plan.author_id %}
+                <div class="side-head">
+                    <h3>Отклики на «{{ resp.plan.activity }}»</h3>
+                    <span class="count-badge">{{ other_resps|length + 1 }}</span>
+                </div>
+
+                <div class="side-card current">
+                    <div class="side-user">
+                        {{ render_avatar(partner) }}
+                        <div>
+                            <b><a href="{{ url_for('user_profile', user_id=partner.id) }}">{{ partner.username }}</a></b>
+                            <small>Участник</small>
+                        </div>
+                    </div>
+                    <div class="side-row">
+                        <b>Тип:</b>
+                        {% if resp.response_type == 'accept' %}
+                            Согласен на {{ resp.plan.time.strftime('%H:%M') }}
+                        {% else %}
+                            Варианты:
+                            {{ resp.alt_time_1.strftime('%H:%M') if resp.alt_time_1 else '—' }}
+                            {% if resp.alt_time_2 %} / {{ resp.alt_time_2.strftime('%H:%M') }}{% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="side-row">
+                        <b>Статус:</b>
+                        <span class="status {{ status_class(resp.status) }}">{{ status_label(resp.status) }}</span>
+                    </div>
+                    <div class="side-actions">
+                        <span class="btn btn-secondary btn-sm">Текущий чат</span>
+                    </div>
+                </div>
+
+                {% for other in other_resps %}
+                <div class="side-card">
+                    <div class="side-user">
+                        {{ render_avatar(other.respondent) }}
+                        <div>
+                            <b><a href="{{ url_for('user_profile', user_id=other.respondent.id) }}">{{ other.respondent.username }}</a></b>
+                            <small>{{ other.created_at.strftime('%d.%m.%Y') }}</small>
+                        </div>
+                    </div>
+                    <div class="side-row">
+                        <b>Тип:</b>
+                        {% if other.response_type == 'accept' %}
+                            Согласен на {{ resp.plan.time.strftime('%H:%M') }}
+                        {% else %}
+                            {{ other.alt_time_1.strftime('%H:%M') if other.alt_time_1 else '—' }}
+                            {% if other.alt_time_2 %} / {{ other.alt_time_2.strftime('%H:%M') }}{% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="side-row">
+                        <b>Статус:</b>
+                        <span class="status {{ status_class(other.status) }}">{{ status_label(other.status) }}</span>
+                    </div>
+                    {% if other.status in ('accepted', 'confirmed') %}
+                    <div class="side-actions">
+                        <a href="{{ url_for('chat', resp_id=other.id) }}" class="btn btn-sm">Открыть чат →</a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="side-head">
+                    <h3>Детали встречи</h3>
+                </div>
+
+                <div class="side-card current">
+                    <div class="side-user">
+                        {{ render_avatar(partner) }}
+                        <div>
+                            <b><a href="{{ url_for('user_profile', user_id=partner.id) }}">{{ partner.username }}</a></b>
+                            <small>Автор плана</small>
+                        </div>
+                    </div>
+                    <div class="side-row">
+                        <b>Занятие:</b> {{ resp.plan.activity }}
+                    </div>
+                    <div class="side-row">
+                        <b>Место:</b> {{ resp.plan.location }}
+                    </div>
+                    <div class="side-row">
+                        <b>Статус:</b>
+                        <span class="status {{ status_class(resp.status) }}">{{ status_label(resp.status) }}</span>
+                    </div>
+                    <div class="side-actions">
+                        <a href="{{ url_for('plan_detail', plan_id=resp.plan.id) }}" class="btn btn-secondary btn-sm">К плану →</a>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+                {% if resp.plan.date <= today_date %}
+                    {% set i_met = resp.author_met if current_user.id == resp.plan.author_id else resp.respondent_met %}
+                    {% if i_met %}
+                        <span class="status ok">Вы подтвердили встречу</span>
+                    {% else %}
+                        <form method="post" action="{{ url_for('mark_met', resp_id=resp.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-secondary btn-sm" style="width:100%">Встреча состоялась ✓</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+                {{ report_box('chat', resp.id, csrf_token(), 'Пожаловаться') }}
+            </div>
+        </aside>
+
+        <section class="chat-panel">
+            <div class="chat-panel-head">
+                <div class="chat-partner-info">
+                    <a href="{{ url_for('user_profile', user_id=partner.id) }}" class="avatar-wrap">
+                        {{ render_avatar(partner, 'lg') }}
+                    </a>
+                    <div>
+                        <b><a href="{{ url_for('user_profile', user_id=partner.id) }}">{{ partner.username }}</a></b>
+                        <small class="chat-role-label">{{ 'Участник' if current_user.id == resp.plan.author_id else 'Автор плана' }}</small>
+                    </div>
+                </div>
+                <div class="chat-head-right">
+                    <b>Подтверждённая встреча</b>
+                    <small>
+                        {{ resp.plan.activity }} •
+                        {{ resp.plan.date.strftime('%d.%m.%Y') }} •
+                        {% if resp.response_type == 'accept' %}
+                            {{ resp.plan.time.strftime('%H:%M') }}
+                        {% else %}
+                            {{ resp.alt_time_1.strftime('%H:%M') if resp.chosen_alt == 1 else resp.alt_time_2.strftime('%H:%M') }}
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+
+            <div id="messages" class="chat-messages">
+                {% for msg in messages %}
+                <div class="msg-row {{ 'mine' if msg.sender_id == current_user.id else '' }}" data-msg-id="{{ msg.id }}">
+                    {{ render_avatar(msg.sender) }}
+                    <div class="msg-bubble">
+                        <span class="msg-author">{{ msg.sender.username }}</span>
+                        {{ msg.content }}
+                        <small data-utc="{{ msg.created_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ msg.created_at.strftime('%H:%M') }}</small>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <form id="send-form" class="chat-input-bar">
+                <input type="text" id="content" maxlength="2000" placeholder="Напишите сообщение..." autocomplete="off">
+                <button type="submit" class="btn">➤ Отправить</button>
+            </form>
+        </section>
+    </div>
+</div>
+
+<div id="toast" class="toast" style="display:none"></div>
+
+<script src="{{ url_for('static', filename='chat.js') }}"></script>
+
+{% endblock %}

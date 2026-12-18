@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /login
+Allow: /register
+Allow: /forgot-password
+Disallow: /feed
+Disallow: /plan/
+Disallow: /my-plans
+Disallow: /my-responses
+Disallow: /response/
+Disallow: /chats
+Disallow: /chat/
+Disallow: /profile
+Disallow: /user/
+Disallow: /block/
+Disallow: /unblock/
+Disallow: /report
+Disallow: /admin/
+Disallow: /media/
+Disallow: /reset-password/
+Disallow: /logout
+
+Sitemap: https://your-username.pythonanywhere.com/sitemap.xml

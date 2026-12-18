@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar, report_box %}
+{% block content %}
+
+<div class="panel profile-hero-card">
+    <div class="profile-hero-top">
+        {{ render_avatar(user, 'xl') }}
+        <div class="profile-hero-meta">
+            <h2>{{ user.username }}</h2>
+            <div class="meta-pills" style="margin:6px 0 0">
+                <span class="meta-pill">🎂 {{ age_label(user.birth_date) }}</span>
+                {% if user.city %}
+                    <span class="meta-pill">🏙️ {{ user.city }}</span>
+                {% endif %}
+                <span class="meta-pill">🤝 Встреч: <b>{{ met_total }}</b></span>
+                <span class="meta-pill">📅 На сайте с {{ user.created_at.strftime('%m.%Y') }}</span>
+            </div>
+        </div>
+        <div class="profile-hero-action">
+            {% if blocked_by_me %}
+                <form method="post" action="{{ url_for('unblock_user', user_id=user.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary btn-sm">Разблокировать</button>
+                </form>
+            {% else %}
+                <form method="post" action="{{ url_for('block_user', user_id=user.id) }}"
+                      onsubmit="return confirm('Заблокировать пользователя {{ user.username }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Заблокировать</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if user.bio %}
+        <p class="profile-bio">{{ user.bio }}</p>
+    {% endif %}
+
+    <div style="margin-top:12px">
+        {{ report_box('user', user.id, csrf_token(), 'Пожаловаться на профиль') }}
+    </div>
+</div>
+
+{% if blocked_pair %}
+    <div class="empty-box" style="margin-top:18px">
+        <div class="empty-art">🚫</div>
+        <h3>Доступ ограничен</h3>
+        <p>Планы этого пользователя скрыты из-за блокировки.</p>
+    </div>
+{% else %}
+    <h3 style="margin:22px 0 12px;font-size:18px">Активные планы пользователя</h3>
+    {% for plan in active_plans %}
+        <div class="plan-card">
+            <h3>{{ category_icon(plan.activity) }} {{ plan.activity }}</h3>
+            <div class="meta-pills">
+                <span class="meta-pill">📍 <b>{{ plan.location }}</b></span>
+                {% if plan.city %}<span class="meta-pill">🏙️ {{ plan.city }}</span>{% endif %}
+                <span class="meta-pill">📅 {{ plan.date.strftime('%d.%m.%Y') }}</span>
+                <span class="meta-pill">🕒 {{ plan.time.strftime('%H:%M') }}</span>
+                <span class="meta-pill">👥 {{ confirmed_count(plan.id) }}/{{ plan.max_people or 1 }}</span>
+            </div>
+            {% if plan.description %}
+                <p class="plan-desc">{{ plan.description }}</p>
+            {% endif %}
+            <a href="{{ url_for('plan_detail', plan_id=plan.id) }}" class="btn btn-sm">Подробнее →</a>
+        </div>
+    {% else %}
+        <div class="empty-box">
+            <div class="empty-art">🗓️</div>
+            <h3>Активных планов пока нет</h3>
+            <p>У пользователя сейчас нет открытых мероприятий.</p>
+        </div>
+    {% endfor %}
+{% endif %}
+
+{% endblock %}

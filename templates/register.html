@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Регистрация (18+) — Давай встретимся{% endblock %}
+{% block description %}Создайте профиль в сервисе «Давай встретимся» (18+): добавьте фото, город и интересы, чтобы находить компанию для встреч.{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+    <div class="auth-card">
+        <h2>Регистрация <span style="font-size:14px;font-weight:500;color:var(--muted)">(18+)</span></h2>
+        <p class="sub">Создайте профиль, добавьте фото и начните находить компанию</p>
+        <form method="post" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="avatar-upload-box">
+                <div class="avatar xl" id="regAvatarPreview">
+                    <span id="regAvatarPlaceholder">📷</span>
+                    <img id="regAvatarImg" src="" alt="Предпросмотр фото" style="display:none">
+                </div>
+                <div class="avatar-upload-info">
+                    <label for="regAvatarInput" class="btn btn-secondary btn-sm">Выбрать фото</label>
+                    <input type="file" id="regAvatarInput" name="avatar"
+                           accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                    <small>JPG, PNG, WebP или GIF до 5 МБ (необязательно)</small>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Имя пользователя</label>
+                <input type="text" name="username" minlength="3" maxlength="80" placeholder="Придумайте логин" required autofocus>
+            </div>
+            <div class="form-group">
+                <label>Пароль</label>
+                <input type="password" name="password" minlength="6" placeholder="Минимум 6 символов" required>
+            </div>
+            <div class="form-group">
+                <label>Дата рождения</label>
+                <input type="date" name="birth_date" required>
+            </div>
+            <div class="form-group">
+                <label>Email <span class="opt-label">(необязательно, для уведомлений и сброса пароля)</span></label>
+                <input type="email" name="email" maxlength="120" placeholder="you@example.com">
+            </div>
+            <div class="form-group">
+                <label>Город <span class="opt-label">(необязательно)</span></label>
+                <input type="text" name="city" maxlength="100" placeholder="Например, Москва">
+            </div>
+            <div class="form-group">
+                <label>О себе <span class="opt-label">(необязательно)</span></label>
+                <textarea name="bio" maxlength="500" rows="2" style="min-height:74px"
+                          placeholder="Люблю кофе, настолки и прогулки по центру"></textarea>
+            </div>
+            <button type="submit" class="btn" style="width:100%">Создать аккаунт</button>
+        </form>
+        <p class="auth-foot">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
+    </div>
+</div>
+
+<script>
+    const regInput = document.getElementById('regAvatarInput');
+    const regImg = document.getElementById('regAvatarImg');
+    const regPlaceholder = document.getElementById('regAvatarPlaceholder');
+    if (regInput) {
+        regInput.addEventListener('change', () => {
+            const file = regInput.files && regInput.files[0];
+            if (!file) {
+                regImg.style.display = 'none';
+                regPlaceholder.style.display = '';
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Размер фото не должен превышать 5 МБ.');
+                regInput.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                regImg.src = e.target.result;
+                regImg.style.display = 'block';
+                regPlaceholder.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% macro render_avatar(user, size='') -%}
+<span class="avatar {{ size }}">
+    {%- set img = avatar_url(user) -%}
+    {%- if img -%}
+        <img src="{{ img }}" alt="{{ user.username }}">
+    {%- else -%}
+        {{ initials(user.username if user else '') }}
+    {%- endif -%}
+</span>
+{%- endmacro %}
+
+{% macro report_box(target_type, target_id, csrf_val, label='Пожаловаться') -%}
+<details class="report-details">
+    <summary class="btn-ghost btn-sm report-trigger">⚑ {{ label }}</summary>
+    <form method="post" action="{{ url_for('create_report') }}" class="report-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_val }}">
+        <input type="hidden" name="target_type" value="{{ target_type }}">
+        <input type="hidden" name="target_id" value="{{ target_id }}">
+        <input type="text" name="reason" maxlength="500" placeholder="Опишите причину жалобы..." required>
+        <button type="submit" class="btn btn-danger btn-sm">Отправить жалобу</button>
+    </form>
+</details>
+{%- endmacro %}

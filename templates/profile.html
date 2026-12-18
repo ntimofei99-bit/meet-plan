@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_avatar %}
+{% block title %}Мой профиль — Давай встретимся{% endblock %}
+{% block content %}
+
+<div class="plan-card-top" style="margin-bottom:16px">
+    <div>
+        <h2 class="page-title" style="margin-bottom:2px">Мой профиль</h2>
+        <p class="page-sub" style="margin-bottom:0">Фото, данные о себе, уведомления и безопасность</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span class="meta-pill">🤝 Проведено встреч: <b>{{ met_total }}</b></span>
+        {% if is_admin %}
+            <a href="{{ url_for('admin_reports') }}" class="btn btn-secondary btn-sm">🛡️ Модерация жалоб</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="create-grid">
+    <form method="post" enctype="multipart/form-data" class="panel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="avatar-upload-box">
+            <div class="avatar xl" id="profileAvatarPreview">
+                {% if avatar_url(current_user) %}
+                    <img id="profileAvatarImg" src="{{ avatar_url(current_user) }}" alt="{{ current_user.username }}">
+                    <span id="profileAvatarIni" style="display:none">{{ initials(current_user.username) }}</span>
+                {% else %}
+                    <img id="profileAvatarImg" src="" alt="{{ current_user.username }}" style="display:none">
+                    <span id="profileAvatarIni">{{ initials(current_user.username) }}</span>
+                {% endif %}
+            </div>
+            <div class="avatar-upload-info">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                    <label for="profileAvatarInput" class="btn btn-secondary btn-sm">Загрузить фото</label>
+                    {% if current_user.avatar_filename %}
+                        <label class="checkbox-inline">
+                            <input type="checkbox" name="remove_avatar" value="1"> Удалить фото
+                        </label>
+                    {% endif %}
+                </div>
+                <input type="file" id="profileAvatarInput" name="avatar"
+                       accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <small>JPG, PNG, WebP или GIF до 5 МБ</small>
+            </div>
+        </div>
+
+        <div class="form-row-2">
+            <div class="form-group">
+                <label>Имя пользователя</label>
+                <input type="text" value="{{ current_user.username }}" disabled>
+            </div>
+            <div class="form-group">
+                <label>Возраст</label>
+                <input type="text" value="{{ age_label(current_user.birth_date) }}" disabled>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Город</label>
+            <input type="text" name="city" maxlength="100" value="{{ current_user.city or '' }}" placeholder="Например, Москва">
+        </div>
+
+        <div class="form-group">
+            <label>О себе</label>
+            <textarea name="bio" maxlength="500" placeholder="Расскажите об интересах и любимых форматах встреч">{{ current_user.bio or '' }}</textarea>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+        <h3>Уведомления и контакты</h3>
+        <p class="panel-sub">Получайте оповещения о новых откликах и сообщениях</p>
+
+        <div class="form-group">
+            <label>Email <span class="opt-label">(также используется для сброса пароля)</span></label>
+            <input type="email" name="email" maxlength="120" value="{{ current_user.email or '' }}" placeholder="you@example.com">
+            <label class="checkbox-inline" style="color:var(--text);margin-top:8px">
+                <input type="checkbox" name="notify_email" value="1" {{ 'checked' if current_user.notify_email }}>
+                Отправлять уведомления на Email
+                {% if not smtp_configured %}<span class="opt-label">(SMTP на сервере не настроен)</span>{% endif %}
+            </label>
+        </div>
+
+        <div class="form-group">
+            <label>Telegram Chat ID <span class="opt-label">(можно узнать через @userinfobot)</span></label>
+            <input type="text" name="telegram_chat_id" maxlength="64" value="{{ current_user.telegram_chat_id or '' }}" placeholder="Например, 123456789">
+            <label class="checkbox-inline" style="color:var(--text);margin-top:8px">
+                <input type="checkbox" name="notify_telegram" value="1" {{ 'checked' if current_user.notify_telegram }}>
+                Отправлять уведомления в Telegram
+                {% if not tg_configured %}<span class="opt-label">(бот на сервере не настроен)</span>{% endif %}
+            </label>
+        </div>
+
+        <button type="submit" class="btn">Сохранить профиль</button>
+    </form>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+        <form method="post" action="{{ url_for('change_password') }}" class="panel">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3>Смена пароля</h3>
+            <p class="panel-sub">Минимум 6 символов для нового пароля</p>
+
+            <div class="form-group">
+                <label>Текущий пароль</label>
+                <input type="password" name="current_password" required>
+            </div>
+            <div class="form-group">
+                <label>Новый пароль</label>
+                <input type="password" name="new_password" minlength="6" required>
+            </div>
+            <div class="form-group">
+                <label>Повторите новый пароль</label>
+                <input type="password" name="confirm_password" minlength="6" required>
+            </div>
+            <button type="submit" class="btn btn-secondary">Обновить пароль</button>
+        </form>
+
+        <div class="panel">
+            <h3>Заблокированные пользователи</h3>
+            <p class="panel-sub">Их планы скрыты из вашей ленты</p>
+
+            {% if blocked_users %}
+                <div class="blocked-list">
+                    {% for bu in blocked_users %}
+                        <div class="blocked-item">
+                            <div class="side-user" style="margin-bottom:0">
+                                {{ render_avatar(bu) }}
+                                <div>
+                                    <b>{{ bu.username }}</b>
+                                    {% if bu.city %}<small>{{ bu.city }}</small>{% endif %}
+                                </div>
+                            </div>
+                            <form method="post" action="{{ url_for('unblock_user', user_id=bu.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-secondary btn-sm">Разблокировать</button>
+                            </form>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="font-size:13.5px;color:var(--muted)">Список блокировок пуст.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    const profInput = document.getElementById('profileAvatarInput');
+    const profImg = document.getElementById('profileAvatarImg');
+    const profIni = document.getElementById('profileAvatarIni');
+    if (profInput) {
+        profInput.addEventListener('change', () => {
+            const file = profInput.files && profInput.files[0];
+            if (!file) return;
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Размер фото не должен превышать 5 МБ.');
+                profInput.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                profImg.src = e.target.result;
+                profImg.style.display = 'block';
+                profIni.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+</script>
+
+{% endblock %}

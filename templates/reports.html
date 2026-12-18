@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2 class="page-title">Модерация жалоб</h2>
+<p class="page-sub">Обращения пользователей на планы, профили и чаты</p>
+
+{% for item in items %}
+{% set rep = item.report %}
+<div class="plan-card">
+    <div class="plan-card-top">
+        <div>
+            <b>{{ item.target_label }}</b>
+            {% if item.target_link %}
+                • <a href="{{ item.target_link }}">Открыть →</a>
+            {% endif %}
+        </div>
+        <span class="status {{ status_class(rep.status) }}">
+            {{ 'Открыта' if rep.status == 'open' else ('Решена' if rep.status == 'resolved' else 'Отклонена') }}
+        </span>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin:6px 0">
+        Отправитель: <b>{{ rep.reporter.username }}</b> • {{ rep.created_at.strftime('%d.%m.%Y %H:%M') }}
+    </p>
+    <p style="font-size:14px;margin-bottom:12px">{{ rep.reason }}</p>
+
+    {% if rep.status == 'open' %}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            {% if rep.target_type == 'plan' %}
+                <form method="post" action="{{ url_for('admin_report_action', report_id=rep.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="cancel_plan">
+                    <button type="submit" class="btn btn-danger btn-sm">Отменить план и закрыть</button>
+                </form>
+            {% endif %}
+            <form method="post" action="{{ url_for('admin_report_action', report_id=rep.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="resolve">
+                <button type="submit" class="btn btn-sm">Отметить решённой</button>
+            </form>
+            <form method="post" action="{{ url_for('admin_report_action', report_id=rep.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="dismiss">
+                <button type="submit" class="btn btn-secondary btn-sm">Отклонить</button>
+            </form>
+        </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="empty-box">
+    <div class="empty-art">🛡️</div>
+    <h3>Жалоб нет</h3>
+    <p>Все обращения обработаны или их пока не поступало.</p>
+</div>
+{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2 class="page-title">Редактировать план</h2>
+<p class="page-sub">Обновите детали мероприятия</p>
+
+<form method="post" class="panel" style="max-width:640px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-group">
+        <label>Занятие</label>
+        <div class="input-with-icon">
+            <span class="lead-ico">☕</span>
+            <input type="text" name="activity" maxlength="200" value="{{ plan.activity }}" required>
+        </div>
+    </div>
+
+    <div class="form-row-2">
+        <div class="form-group">
+            <label>Город</label>
+            <div class="input-with-icon">
+                <span class="lead-ico">🏙️</span>
+                <input type="text" name="city" maxlength="100" value="{{ plan.city or '' }}" placeholder="Москва">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Сколько человек ищете</label>
+            <input type="number" name="max_people" min="1" max="20" value="{{ plan.max_people or 1 }}" required>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>Район или публичное место</label>
+        <div class="input-with-icon">
+            <span class="lead-ico">📍</span>
+            <input type="text" name="location" maxlength="200" value="{{ plan.location }}" required>
+        </div>
+    </div>
+
+    <div class="form-row-2">
+        <div class="form-group">
+            <label>Дата</label>
+            <input type="date" name="date" value="{{ plan.date.strftime('%Y-%m-%d') }}" required>
+        </div>
+        <div class="form-group">
+            <label>Время</label>
+            <input type="time" name="time" value="{{ plan.time.strftime('%H:%M') }}" required>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>Описание</label>
+        <textarea name="description" maxlength="2000">{{ plan.description or '' }}</textarea>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn">Сохранить изменения</button>
+        <a href="{{ url_for('my_plans') }}" class="btn-ghost">Отмена</a>
+    </div>
+</form>
+
+{% endblock %}

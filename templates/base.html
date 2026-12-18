@@ -1,0 +1,143 @@
+{% from "_macros.html" import render_avatar with context %}
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    {% set _title %}{% block title %}Давай встретимся{% endblock %}{% endset %}
+    {% set _desc %}{% block description %}Давай встретимся — сервис для поиска компании на офлайн-встречи (18+): создавайте планы, согласовывайте время и общайтесь в приватном чате.{% endblock %}{% endset %}
+    {% set _robots %}{% block robots %}{{ 'noindex, nofollow' if current_user.is_authenticated else 'index, follow' }}{% endblock %}{% endset %}
+    <title>{{ _title|trim }}</title>
+    <meta name="description" content="{{ _desc|trim }}">
+    <meta name="robots" content="{{ _robots|trim }}">
+    <meta name="theme-color" content="#6c5ce7">
+    {% if (_robots|trim).startswith('index') %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    {% endif %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Давай встретимся">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="{{ _title|trim }}">
+    <meta property="og:description" content="{{ _desc|trim }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>
+        (function () {
+            const saved = localStorage.getItem('theme');
+            if (saved) document.documentElement.setAttribute('data-theme', saved);
+        })();
+    </script>
+</head>
+<body>
+
+<header class="topbar">
+    <a href="{{ url_for('feed') }}" class="brand">
+        <span class="spark">✦</span> Давай встретимся
+    </a>
+
+    {% if current_user.is_authenticated %}
+    <nav class="topnav">
+        <a href="{{ url_for('feed') }}" class="{{ 'active' if request.endpoint == 'feed' }}">Лента</a>
+        <a href="{{ url_for('create_plan') }}" class="{{ 'active' if request.endpoint == 'create_plan' }}">Создать план</a>
+        <a href="{{ url_for('my_plans') }}" class="{{ 'active' if request.endpoint == 'my_plans' }}">
+            Мои планы
+            {% if nav_badges.pending_author > 0 %}<span class="nav-badge">{{ nav_badges.pending_author }}</span>{% endif %}
+        </a>
+        <a href="{{ url_for('my_responses') }}" class="{{ 'active' if request.endpoint == 'my_responses' }}">
+            Мои отклики
+            {% if nav_badges.pending_confirm > 0 %}<span class="nav-badge">{{ nav_badges.pending_confirm }}</span>{% endif %}
+        </a>
+        <a href="{{ url_for('chats') }}" class="{{ 'active' if request.endpoint in ('chats', 'chat') }}">
+            Чаты
+            {% if nav_badges.unread_chats > 0 %}<span class="nav-badge">{{ nav_badges.unread_chats }}</span>{% endif %}
+        </a>
+    </nav>
+
+    <div class="top-right">
+        <button class="icon-circle" id="themeBtn" type="button" title="Сменить тему">☾</button>
+        <a href="{{ url_for('profile') }}" class="user-pill" title="Мой профиль">
+            {{ render_avatar(current_user) }}
+            <span class="user-name">{{ current_user.username }}</span>
+        </a>
+        <a href="{{ url_for('logout') }}" class="logout-link">↪ Выйти</a>
+        <button class="icon-circle mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Меню" aria-expanded="false">☰</button>
+    </div>
+    {% else %}
+    <div class="top-right">
+        <button class="icon-circle" id="themeBtn" type="button" title="Сменить тему">☾</button>
+        <a href="{{ url_for('login') }}" class="btn btn-secondary btn-sm">Вход</a>
+        <a href="{{ url_for('register') }}" class="btn btn-sm">Регистрация</a>
+    </div>
+    {% endif %}
+</header>
+
+{% if current_user.is_authenticated %}
+<nav class="mobile-nav" id="mobileNav" hidden>
+    <a href="{{ url_for('feed') }}" class="{{ 'active' if request.endpoint == 'feed' }}">Лента</a>
+    <a href="{{ url_for('create_plan') }}" class="{{ 'active' if request.endpoint == 'create_plan' }}">Создать план</a>
+    <a href="{{ url_for('my_plans') }}" class="{{ 'active' if request.endpoint == 'my_plans' }}">
+        Мои планы {% if nav_badges.pending_author > 0 %}<span class="nav-badge">{{ nav_badges.pending_author }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('my_responses') }}" class="{{ 'active' if request.endpoint == 'my_responses' }}">
+        Мои отклики {% if nav_badges.pending_confirm > 0 %}<span class="nav-badge">{{ nav_badges.pending_confirm }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('chats') }}" class="{{ 'active' if request.endpoint in ('chats', 'chat') }}">
+        Чаты {% if nav_badges.unread_chats > 0 %}<span class="nav-badge">{{ nav_badges.unread_chats }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint == 'profile' }}">Мой профиль</a>
+    {% if is_admin %}
+        <a href="{{ url_for('admin_reports') }}" class="{{ 'active' if request.endpoint == 'admin_reports' }}">Модерация жалоб</a>
+    {% endif %}
+    <a href="{{ url_for('logout') }}" class="mobile-logout">↪ Выйти ({{ current_user.username }})</a>
+</nav>
+{% endif %}
+
+<main class="page">
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <ul class="flash">
+                {% for m in messages %}<li>{{ m }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+</main>
+
+<script>
+    const themeBtn = document.getElementById('themeBtn');
+    function updateThemeIcon() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '☀' : '☾';
+    }
+    updateThemeIcon();
+    themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        updateThemeIcon();
+    });
+
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileNav = document.getElementById('mobileNav');
+    if (mobileMenuBtn && mobileNav) {
+        mobileMenuBtn.addEventListener('click', () => {
+            const isHidden = mobileNav.hasAttribute('hidden');
+            if (isHidden) {
+                mobileNav.removeAttribute('hidden');
+                mobileMenuBtn.setAttribute('aria-expanded', 'true');
+                mobileMenuBtn.textContent = '✕';
+            } else {
+                mobileNav.setAttribute('hidden', '');
+                mobileMenuBtn.setAttribute('aria-expanded', 'false');
+                mobileMenuBtn.textContent = '☰';
+            }
+        });
+    }
+</script>
+</body>
+</html>
